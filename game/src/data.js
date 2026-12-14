@@ -1,128 +1,136 @@
-// Ashen Banner — classes, terrain and the three maps of the Cinder Vale campaign.
-// All names, places and numbers are original to this game.
+// Cinder Oath — static game data: terrain, classes, weapons and the three maps.
+// Everything the engine needs to know about the world lives here; main.js holds the rules.
 
-// weapon: sword | lance | axe | bow | tome | staff   (sword>axe>lance>sword)
-export const CLASSES = {
-  knight:   { name: 'Knight',   weapon: 'sword', move: 4, range: [1, 1], hp: 32, atk: 11, def: 6, res: 2, spd: 6,  colour: '#4a6fa5', trim: '#d8e4f2', glyph: '♞' },
-  cavalier: { name: 'Cavalier', weapon: 'lance', move: 6, range: [1, 1], hp: 27, atk: 10, def: 4, res: 2, spd: 9,  colour: '#7a4a8c', trim: '#e6d4f2', glyph: '♘' },
-  archer:   { name: 'Archer',   weapon: 'bow',   move: 4, range: [2, 3], hp: 21, atk: 10, def: 2, res: 2, spd: 8,  colour: '#3f7d4e', trim: '#d8ecd8', glyph: '➶' },
-  mage:     { name: 'Mage',     weapon: 'tome',  move: 4, range: [1, 2], hp: 19, atk: 13, def: 1, res: 5, spd: 7,  colour: '#b8543f', trim: '#f7ddc8', glyph: '✦' },
-  cleric:   { name: 'Cleric',   weapon: 'staff', move: 4, range: [1, 2], hp: 20, atk: 7,  def: 2, res: 6, spd: 7,  colour: '#e8e2d4', trim: '#c9a86a', glyph: '✚', heal: 12 },
-  rogue:    { name: 'Rogue',    weapon: 'sword', move: 5, range: [1, 1], hp: 23, atk: 9,  def: 3, res: 3, spd: 12, colour: '#3d4a5c', trim: '#a8c4d8', glyph: '☾', crit: 18 },
-  brigand:  { name: 'Brigand',  weapon: 'axe',   move: 4, range: [1, 1], hp: 28, atk: 11, def: 3, res: 1, spd: 6,  colour: '#8c3a2e', trim: '#e8c8b8', glyph: '⚔' },
-  spearman: { name: 'Spearman', weapon: 'lance', move: 4, range: [1, 1], hp: 26, atk: 10, def: 5, res: 1, spd: 5,  colour: '#6e3a3a', trim: '#dcc0b0', glyph: '♟' },
-  bowman:   { name: 'Bowman',   weapon: 'bow',   move: 4, range: [2, 3], hp: 20, atk: 9,  def: 2, res: 1, spd: 7,  colour: '#7d5a2e', trim: '#ecd8ae', glyph: '➶' },
-  acolyte:  { name: 'Acolyte',  weapon: 'tome',  move: 4, range: [1, 2], hp: 18, atk: 12, def: 1, res: 4, spd: 6,  colour: '#5c2e4a', trim: '#e0bcd4', glyph: '✦' },
-  warlord:  { name: 'Warlord',  weapon: 'axe',   move: 4, range: [1, 1], hp: 44, atk: 15, def: 7, res: 3, spd: 8,  colour: '#2e2a33', trim: '#f0c75e', glyph: '♜', crit: 10 },
-};
-
-// terrain: move cost (99 = impassable), defence bonus, avoid bonus, heal at turn start
+// Terrain codes used in the map strings below.
+//   .  meadow   cost 1, no bonus
+//   F  forest   cost 2, +20 avoid, +1 defence
+//   H  hill     cost 2, +15 avoid, +1 defence, +1 bow/magic range
+//   ~  river    impassable
+//   B  bridge   cost 1
+//   *  shrine   cost 1, +20 avoid, heals 6 HP at the start of your turn
+//   #  wall     impassable
 export const TERRAIN = {
-  '.': { name: 'Plain',   cost: 1,  def: 0, avoid: 0,  heal: 0 },
-  'F': { name: 'Forest',  cost: 2,  def: 1, avoid: 20, heal: 0 },
-  'H': { name: 'Hill',    cost: 2,  def: 1, avoid: 10, heal: 0, rangeBonus: 1 },
-  'W': { name: 'River',   cost: 99, def: 0, avoid: 0,  heal: 0 },
-  '=': { name: 'Bridge',  cost: 1,  def: 0, avoid: 0,  heal: 0 },
-  'T': { name: 'Fort',    cost: 2,  def: 2, avoid: 15, heal: 5 },
-  'V': { name: 'Village', cost: 1,  def: 1, avoid: 10, heal: 3 },
-  'M': { name: 'Crags',   cost: 99, def: 0, avoid: 0,  heal: 0 },
-  'R': { name: 'Road',    cost: 1,  def: 0, avoid: 0,  heal: 0 },
+  '.': { name: 'Meadow', cost: 1, avoid: 0, def: 0, color: '#7fa653', dark: '#74984a' },
+  'F': { name: 'Forest', cost: 2, avoid: 20, def: 1, color: '#4c7a3f', dark: '#436e37' },
+  'H': { name: 'Hill', cost: 2, avoid: 15, def: 1, color: '#a08b57', dark: '#94804f' },
+  '~': { name: 'River', cost: 99, avoid: 0, def: 0, color: '#3d6f9e', dark: '#35638d' },
+  'B': { name: 'Bridge', cost: 1, avoid: 0, def: 0, color: '#9a7b4f', dark: '#8a6e45' },
+  '*': { name: 'Shrine', cost: 1, avoid: 20, def: 0, color: '#b8a86b', dark: '#a8995e' },
+  '#': { name: 'Wall', cost: 99, avoid: 0, def: 0, color: '#5b5b66', dark: '#50505a' },
 };
 
-export const PARTY = [
-  { name: 'Ser Branna', cls: 'knight' },
-  { name: 'Tomas',      cls: 'cavalier' },
-  { name: 'Wren',       cls: 'archer' },
-  { name: 'Old Fenwick', cls: 'mage' },
-  { name: 'Sister Lio', cls: 'cleric' },
-  { name: 'Pell',       cls: 'rogue' },
+// Weapon triangle: sword beats axe, axe beats lance, lance beats sword.
+// Bows and tomes sit outside the triangle; staves heal instead of hurting.
+export const TRIANGLE = { sword: 'axe', axe: 'lance', lance: 'sword' };
+
+export const WEAPONS = {
+  blade:  { name: 'Ember Blade', kind: 'sword', might: 7, hit: 90, crit: 10, range: [1, 1] },
+  spear:  { name: 'Ash Spear',   kind: 'lance', might: 8, hit: 85, crit: 5,  range: [1, 1] },
+  maul:   { name: 'Cinder Maul', kind: 'axe',   might: 10, hit: 75, crit: 5, range: [1, 1] },
+  bow:    { name: 'Yew Longbow', kind: 'bow',   might: 7, hit: 85, crit: 10, range: [2, 2] },
+  tome:   { name: 'Spark Tome',  kind: 'tome',  might: 8, hit: 85, crit: 5,  range: [1, 2] },
+  staff:  { name: 'Mend Staff',  kind: 'staff', might: 0, hit: 100, crit: 0, range: [1, 1], heal: 14 },
+  fang:   { name: 'Rust Fang',   kind: 'sword', might: 6, hit: 85, crit: 5,  range: [1, 1] },
+  pike:   { name: 'Rust Pike',   kind: 'lance', might: 7, hit: 80, crit: 0,  range: [1, 1] },
+  hatchet:{ name: 'Rust Hatchet',kind: 'axe',   might: 9, hit: 70, crit: 0,  range: [1, 1] },
+  sling:  { name: 'Sling',       kind: 'bow',   might: 6, hit: 80, crit: 5,  range: [2, 2] },
+  hex:    { name: 'Hex Charm',   kind: 'tome',  might: 7, hit: 80, crit: 5,  range: [1, 2] },
+};
+
+// Unit classes. `glyph` is drawn on the token so silhouettes read at a glance.
+export const CLASSES = {
+  duelist:  { name: 'Duelist',  glyph: 'S', hp: 26, atk: 9,  def: 5, res: 4, spd: 11, skl: 12, mov: 5, weapon: 'blade' },
+  lancer:   { name: 'Lancer',   glyph: 'L', hp: 30, atk: 10, def: 8, res: 3, spd: 7,  skl: 9,  mov: 5, weapon: 'spear' },
+  bruiser:  { name: 'Bruiser',  glyph: 'A', hp: 34, atk: 12, def: 6, res: 2, spd: 6,  skl: 7,  mov: 5, weapon: 'maul' },
+  archer:   { name: 'Archer',   glyph: 'B', hp: 24, atk: 10, def: 4, res: 4, spd: 10, skl: 13, mov: 5, weapon: 'bow' },
+  mage:     { name: 'Mage',     glyph: 'M', hp: 23, atk: 12, def: 3, res: 8, spd: 9,  skl: 10, mov: 5, weapon: 'tome' },
+  cleric:   { name: 'Cleric',   glyph: 'C', hp: 24, atk: 8,  def: 4, res: 9, spd: 9,  skl: 8,  mov: 5, weapon: 'staff' },
+  raider:   { name: 'Raider',   glyph: 'r', hp: 24, atk: 9,  def: 4, res: 2, spd: 8,  skl: 7,  mov: 5, weapon: 'fang' },
+  pikeman:  { name: 'Pikeman',  glyph: 'p', hp: 27, atk: 9,  def: 7, res: 2, spd: 6,  skl: 7,  mov: 4, weapon: 'pike' },
+  marauder: { name: 'Marauder', glyph: 'm', hp: 30, atk: 11, def: 5, res: 1, spd: 5,  skl: 6,  mov: 4, weapon: 'hatchet' },
+  slinger:  { name: 'Slinger',  glyph: 's', hp: 21, atk: 8,  def: 3, res: 3, spd: 9,  skl: 9,  mov: 5, weapon: 'sling' },
+  hexer:    { name: 'Hexer',    glyph: 'h', hp: 21, atk: 10, def: 2, res: 7, spd: 8,  skl: 8,  mov: 4, weapon: 'hex' },
+  warlord:  { name: 'Warlord',  glyph: 'W', hp: 40, atk: 14, def: 9, res: 5, spd: 8,  skl: 11, mov: 4, weapon: 'maul' },
+};
+
+// The six oathbound heroes who carry through all three maps.
+export const HEROES = [
+  { id: 'kael',  name: 'Kael',  cls: 'duelist' },
+  { id: 'mira',  name: 'Mira',  cls: 'lancer' },
+  { id: 'brann', name: 'Brann', cls: 'bruiser' },
+  { id: 'sylvi', name: 'Sylvi', cls: 'archer' },
+  { id: 'orin',  name: 'Orin',  cls: 'mage' },
+  { id: 'tessa', name: 'Tessa', cls: 'cleric' },
 ];
 
-// 12 x 9 maps. Party deploys at `deploy` tiles in PARTY order; enemies list
-// [class, name, x, y]. Objective: 'rout' (defeat all) or 'boss'.
+// Three maps, 14 x 10. `heroes` and `foes` are [x, y] start tiles.
 export const MAPS = [
   {
-    name: 'Map 1 — The Cinder Ford',
-    objective: 'rout',
-    objectiveText: 'Rout the raiders at the ford',
-    intro: 'Raiders hold the bridge over the Ashwater. Drive them off, banner-bearer.',
-    grid: [
-      '....F..W..F.',
-      '.FF....W....',
-      '....H..W.F..',
-      '..R.RR===.F.',
-      '.V.R...W....',
-      '....F..W..H.',
-      '.F.....W....',
-      '....H..W.F..',
-      '..F....W....',
+    name: 'Map 1 — The Burned Ford',
+    intro: 'Raiders hold the far bank. Cross the bridge, use the forest, and rout them all.',
+    rows: [
+      '....FF...~~...',
+      '..F....F.~~.F.',
+      '....H....~~...',
+      '.F.......B..F.',
+      '....FF...~~...',
+      '..*......~~.H.',
+      '....H..F.~~...',
+      '.F.......B....',
+      '....FF...~~.F.',
+      '......F..~~...',
     ],
-    deploy: [[1, 3], [0, 4], [1, 5], [0, 2], [0, 6], [2, 4]],
-    enemies: [
-      ['brigand', 'Raider', 8, 3],
-      ['spearman', 'Raider', 9, 4],
-      ['bowman', 'Raider', 10, 2],
-      ['brigand', 'Raider', 9, 6],
-      ['acolyte', 'Hexer', 11, 4],
-      ['spearman', 'Raider', 8, 5],
+    heroes: [[1, 3], [1, 4], [2, 6], [0, 5], [2, 2], [0, 7]],
+    foes: [
+      { cls: 'raider', at: [11, 3] }, { cls: 'pikeman', at: [12, 4] },
+      { cls: 'marauder', at: [11, 7] }, { cls: 'slinger', at: [13, 2] },
+      { cls: 'raider', at: [12, 8] }, { cls: 'hexer', at: [13, 6] },
     ],
   },
   {
-    name: 'Map 2 — Ashwood Ambush',
-    objective: 'rout',
-    objectiveText: 'Survive the ambush — rout every foe',
-    intro: 'The Ashwood is quiet. Too quiet. Shields up: they come from the trees.',
-    grid: [
-      'FF.F..H..F.F',
-      'F...F....F..',
-      '..F..TT..F.F',
-      '.F..F..F....',
-      '....F..F.H..',
-      'H..F....F...',
-      '..F..VV..F..',
-      '.F....F...F.',
-      'F..H..F..F.F',
+    name: 'Map 2 — Shrine of Embers',
+    intro: 'The shrine heals whoever stands on it. Take the hill, hold the trees, break the warband.',
+    rows: [
+      '..FF....##....',
+      '.F....H.##.F..',
+      '....FF......F.',
+      '.H.....*..H...',
+      '....F.....F...',
+      '..F....HH.....',
+      '.....F....FF..',
+      '.F......H.....',
+      '....FF....F...',
+      '..H......*....',
     ],
-    deploy: [[5, 4], [4, 5], [6, 5], [5, 6], [4, 4], [7, 4]],
-    enemies: [
-      ['brigand', 'Ambusher', 1, 1],
-      ['bowman', 'Ambusher', 0, 4],
-      ['spearman', 'Ambusher', 2, 7],
-      ['acolyte', 'Hexer', 10, 1],
-      ['brigand', 'Ambusher', 11, 4],
-      ['bowman', 'Ambusher', 10, 7],
-      ['spearman', 'Ambusher', 6, 0],
-      ['brigand', 'Ambusher', 5, 8],
+    heroes: [[1, 8], [2, 9], [0, 7], [3, 8], [1, 6], [2, 7]],
+    foes: [
+      { cls: 'pikeman', at: [7, 3] }, { cls: 'raider', at: [8, 4] },
+      { cls: 'marauder', at: [6, 2] }, { cls: 'slinger', at: [10, 1] },
+      { cls: 'hexer', at: [11, 3] }, { cls: 'raider', at: [9, 6] },
+      { cls: 'pikeman', at: [12, 5] }, { cls: 'marauder', at: [11, 8] },
     ],
   },
   {
-    name: 'Map 3 — Bannerfall Keep',
-    objective: 'boss',
-    objectiveText: 'Defeat Warlord Brakka',
-    intro: 'Brakka waits in his keep. Take the fort, end the raiding season.',
-    grid: [
-      'M...F...F..M',
-      '..F..R...F..',
-      '....RRR.....',
-      '.F..RTR..H..',
-      '...RRRRR....',
-      '.H..RTR..F..',
-      '....RRR.....',
-      '..F..R...F..',
-      'M...F.V.F..M',
+    name: 'Map 3 — The Warlord\'s Gate',
+    intro: 'Warlord Vesskar waits behind his wall. Bring the triangle to bear and end the oath.',
+    rows: [
+      '....F..##..F..',
+      '.F.....##.....',
+      '...H...##..H..',
+      '.......##.....',
+      '..FF........F.',
+      '.....*..##....',
+      '.H......##..F.',
+      '....F...##....',
+      '..F.....##.H..',
+      '......F.##....',
     ],
-    deploy: [[5, 8], [4, 8], [6, 8], [5, 7], [4, 7], [7, 7]],
-    enemies: [
-      ['warlord', 'Brakka', 5, 3],
-      ['spearman', 'Keep Guard', 4, 3],
-      ['spearman', 'Keep Guard', 6, 3],
-      ['bowman', 'Keep Guard', 3, 2],
-      ['acolyte', 'Hexer', 7, 2],
-      ['brigand', 'Keep Guard', 4, 5],
-      ['brigand', 'Keep Guard', 6, 5],
-      ['bowman', 'Keep Guard', 8, 4],
+    heroes: [[1, 4], [2, 5], [1, 6], [0, 3], [2, 7], [0, 6]],
+    foes: [
+      { cls: 'pikeman', at: [6, 4] }, { cls: 'raider', at: [7, 5] },
+      { cls: 'marauder', at: [9, 4] }, { cls: 'slinger', at: [10, 2] },
+      { cls: 'hexer', at: [11, 6] }, { cls: 'raider', at: [10, 8] },
+      { cls: 'pikeman', at: [12, 5] }, { cls: 'warlord', at: [12, 4], name: 'Vesskar' },
     ],
   },
 ];
-
-export const TRIANGLE = { sword: 'axe', axe: 'lance', lance: 'sword' };

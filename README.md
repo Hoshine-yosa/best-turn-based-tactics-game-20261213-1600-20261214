@@ -1,47 +1,39 @@
-# Ashen Banner — tactics of the Cinder Vale
+# Cinder Oath — turn-based tactics
 
 [![make.fun](https://make.fun/badge/best-turn-based-tactics-game-20261213-1600.svg)](https://make.fun/bounty/best-turn-based-tactics-game-20261213-1600)
 [![rank](https://make.fun/badge/best-turn-based-tactics-game-20261213-1600/Hoshine-yosa/best-turn-based-tactics-game-20261213-1600-20261214/rank.svg)](https://make.fun/bounty/best-turn-based-tactics-game-20261213-1600/leaderboard)
 [![reward](https://make.fun/badge/best-turn-based-tactics-game-20261213-1600/Hoshine-yosa/best-turn-based-tactics-game-20261213-1600-20261214/reward.svg)](https://make.fun/bounty/best-turn-based-tactics-game-20261213-1600)
 
-Six banner-bearers — knight, cavalier, archer, mage, cleric and rogue —
-cross three maps against the raiders of the Cinder Vale: a river ford, a
-forest ambush and Warlord Brakka's keep. Units act in **speed order** each
-round (the queue is always on screen), terrain defends and heals, hills
-extend a bowman's reach, and the weapon triangle
-(**sword > axe > lance > sword**) tilts every duel. Every attack is
-**forecast before it is committed**: damage, hit chance, crit, follow-up
-strikes and the counter you would take.
+Six oathbound heroes — duelist, lancer, bruiser, archer, mage and cleric — fight
+across three maps against a raider warband and its warlord. Click a hero: blue
+tiles are where they can walk, red foes are who they can strike this turn. Every
+attack shows a forecast first — damage, hit chance, crit chance, the counterattack,
+and whether the blow is lethal — before you commit.
 
-Static files under `game/`, no build step, no network requests, no assets:
-every tile, unit and war-drum is drawn or synthesized in code
-(Canvas 2D + WebAudio). Open `game/index.html` in desktop Chrome, or serve
-`game/` with any static server. Add `?seed=1234` for reproducible battles.
+## Rules that matter
 
-## How to play
+- **Weapon triangle:** sword beats axe, axe beats lance, lance beats sword
+  (±1 damage, ±15 hit). Bows strike from exactly two tiles; tomes from one or two;
+  the cleric's staff mends an adjacent ally instead of attacking.
+- **Terrain:** forest and hill cost 2 movement but grant avoid and defence;
+  a hill extends bow and tome range by one tile; shrines heal 6 HP at the start
+  of your turn; rivers and walls are impassable except at bridges.
+- **Speed:** a unit 4+ speed faster than its foe strikes twice.
+- **Enemy AI:** foes pick the tile and target with the best expected damage,
+  secure kills when they can, prefer cover, and fear a lethal counterattack.
 
-| Input | Action |
-|---|---|
-| Click a blue tile | Move the active unit (path + strikes preview on hover) |
-| Click a red foe, click again | Read the combat forecast, then attack |
-| `Tab` | Cycle targets |
-| `E` / `Esc` | Wait / undo the move |
-| Arrows or `WASD` + `Enter` | Keyboard cursor control |
-| `M` | Mute |
+## Play
 
-Forest, hills and forts grant defence and avoid; forts and villages mend
-wounds at the start of a unit's turn. Fast units strike twice. Sister Lio
-the cleric heals instead of harming. Experience carries across maps, the
-party recovers half its wounds between battles, and a fallen banner can
-retry the map with the party as it entered.
+Static files under `game/`, no build step, no network requests, no assets: every
+tree, river, token and sound is drawn or synthesized in code (Canvas 2D +
+WebAudio). Open `game/index.html` in desktop Chrome, or serve `game/` with any
+static server. Mouse or keyboard (arrows + Enter, E end turn, W wait, M mute,
+R restart). Add `?seed=1234` for a reproducible battle.
 
 ## Layout
 
-- `game/index.html` + `game/src/` — the game (`data.js` classes, terrain and
-  maps; `audio.js` synthesized sound; `main.js` rules, AI, art and screens)
-- `main.ts` — entry program: copies `game/` + `screenshots/` to the output
-  directory and writes `dossier.json` via `vendor/makefun-game.ts`
-- `screenshots/` — real renders of the game (`?shot=title|move|play|victory`)
-- `shots.json` — the screenshot scenes
-
-MIT licensed; see `LICENSE`.
+- `game/src/data.js` — terrain, classes, weapons, heroes and the three maps
+- `game/src/audio.js` — WebAudio synth sound effects
+- `game/src/main.js` — engine, renderer, input, enemy AI
+- `main.ts` — hand-in program: copies `game/` + `screenshots/` to `/output`
+  and writes `dossier.json`
