@@ -64,6 +64,9 @@ const G = {
   buttons: [],
   t: 0,
   partySnapshot: null,
+  statsSnapshot: null,
+  showDanger: false,
+  dangerCache: null,
   stats: { kills: 0, losses: 0, rounds: 0 },
   message: '',
 };
@@ -109,6 +112,8 @@ function startMap(index, carryParty = null) {
   G.anims = [];
   G.pendingTarget = null;
   G.partySnapshot = snapshotParty();
+  G.statsSnapshot = { ...G.stats };
+  G.dangerCache = null;
   G.screen = 'battle';
   logLine(map.intro);
   logLine(`Objective: ${map.objectiveText}.`);
@@ -181,6 +186,33 @@ function targetsFrom(unit, x, y) {
     if (unit.heal > 0 && u.side === unit.side) return u.hp < u.maxHp;
     return u.side !== unit.side;
   });
+}
+
+// Every tile an enemy could strike on its next turn: union over foes of
+// (reachable tile × weapon range band from that tile). Cached against unit
+// positions, which only change when someone actually moves or falls.
+function dangerTiles() {
+  const sig = G.units.map((u) => (u.alive ? `${u.x},${u.y}` : 'x')).join('|');
+  if (G.dangerCache && G.dangerCache.sig === sig) return G.dangerCache.set;
+  const set = new Set();
+  for (const foe of G.units) {
+    if (!foe.alive || foe.side !== 'enemy' || foe.heal > 0) continue;
+    for (const [k] of computeReachable(foe)) {
+      const [x, y] = k.split(',').map(Number);
+      const [lo, hi] = rangeAt(foe, x, y);
+      for (let dx = -hi; dx <= hi; dx++) {
+        for (let dy = -hi; dy <= hi; dy++) {
+          const d = Math.abs(dx) + Math.abs(dy);
+          if (d < lo || d > hi) continue;
+          const tx = x + dx; const ty = y + dy;
+          if (tx < 0 || ty < 0 || tx >= COLS || ty >= ROWS) continue;
+          set.add(key(tx, ty));
+        }
+      }
+    }
+  }
+  G.dangerCache = { sig, set };
+  return set;
 }
 
 // ---------- combat ----------
@@ -556,6 +588,12 @@ window.addEventListener('keydown', (e) => {
   if (G.screen === 'defeat' && k === 'enter') { retryMap(); return; }
   if (G.screen === 'campaign' && k === 'enter') { G.screen = 'title'; return; }
   if (G.screen !== 'battle' || G.anims.length) return;
+  if (k === 'x') {
+    G.showDanger = !G.showDanger;
+    sfx.select();
+    announce(G.showDanger ? 'Enemy danger zone shown.' : 'Enemy danger zone hidden.');
+    return;
+  }
   const unit = active();
   if (!unit || unit.side !== 'player') return;
   const dirs = { arrowleft: [-1, 0], arrowright: [1, 0], arrowup: [0, -1], arrowdown: [0, 1], a: [-1, 0], d: [1, 0], w: [0, -1], s: [0, 1] };
@@ -571,6 +609,7 @@ window.addEventListener('keydown', (e) => {
     else if (G.phase === 'action') {
       const target = G.targets.find((t) => t.x === G.cursor.x && t.y === G.cursor.y);
       if (target) { G.pendingTarget = target; playerConfirmTarget(); }
+      else if (G.cursor.x === unit.x && G.cursor.y === unit.y) playerWait();
     }
   }
   if (k === 'tab') {
@@ -582,7 +621,7 @@ window.addEventListener('keydown', (e) => {
       sfx.select();
     }
   }
-  if (k === 'e' && G.phase === 'action') playerWait();
+  if (k === 'e' && (G.phase === 'action' || G.phase === 'move')) playerWait();
   if (k === 'escape' && G.phase === 'action') playerUndo();
 });
 
@@ -591,6 +630,9 @@ function advanceMap() {
   startMap(G.mapIndex + 1, carry);
 }
 function retryMap() {
+  // Restore the tallies too, or kills from the failed attempt would inflate
+  // the end-screen numbers on every retry.
+  if (G.statsSnapshot) G.stats = { ...G.statsSnapshot };
   startMap(G.mapIndex, G.partySnapshot);
 }
 
@@ -751,6 +793,13 @@ function drawTile(x, y) {
 function drawHighlights() {
   const unit = active();
   if (!unit || unit.side !== 'player' || G.screen !== 'battle') return;
+  if (G.showDanger) {
+    for (const k of dangerTiles()) {
+      const [x, y] = k.split(',').map(Number);
+      ctx.fillStyle = 'rgba(255,60,40,0.22)';
+      ctx.fillRect(BX + x * TILE + 1, BY + y * TILE + 1, TILE - 2, TILE - 2);
+    }
+  }
   if (G.phase === 'move') {
     for (const [k] of G.reachable) {
       const [x, y] = k.split(',').map(Number);
@@ -1085,12 +1134,14 @@ function drawPanel() {
       panel(x + 16, y, w - 32, 142, 'rgba(64,36,30,0.95)');
       text(`${unit.name} → ${t.name}`, x + w / 2, y + 22, 18.5, '#ffe9a8', 'center', 800);
       const triText = f.mine.tri > 0 ? 'triangle advantage!' : f.mine.tri < 0 ? 'triangle disadvantage' : 'even weapons';
-      text(`Damage ${f.mine.dmg}${f.followUp ? ' ×2' : ''} · Hit ${f.mine.hit}% · Crit ${f.mine.crit}%`,
-        x + w / 2, y + 48, 16.5, '#fdf6e3', 'center', 700);
+      const lethal = f.mine.dmg * (f.followUp ? 2 : 1) >= t.hp;
+      const fatalCounter = f.counter && f.counter.dmg * (f.counterFollow ? 2 : 1) >= unit.hp;
+      text(`Damage ${f.mine.dmg}${f.followUp ? ' ×2' : ''} · Hit ${f.mine.hit}% · Crit ${f.mine.crit}%${lethal ? ' · LETHAL!' : ''}`,
+        x + w / 2, y + 48, 16.5, lethal ? '#ffdf5e' : '#fdf6e3', 'center', 700);
       text(f.counter
-        ? `Counter: ${f.counter.dmg}${f.counterFollow ? ' ×2' : ''} dmg · ${f.counter.hit}% hit`
+        ? `Counter: ${f.counter.dmg}${f.counterFollow ? ' ×2' : ''} dmg · ${f.counter.hit}% hit${fatalCounter ? ' · COULD KILL YOU!' : ''}`
         : 'No counter — out of their reach',
-        x + w / 2, y + 72, 15.5, f.counter ? '#ffb0a0' : '#a8e8b0', 'center');
+        x + w / 2, y + 72, 15.5, fatalCounter ? '#ff8a7a' : f.counter ? '#ffb0a0' : '#a8e8b0', 'center');
       text(triText, x + w / 2, y + 94, 14, 'rgba(243,234,216,0.85)', 'center');
       button(x + 36, y + 106, 150, 30, '⚔ Attack!', () => playerConfirmTarget(), { size: 15 });
       button(x + w - 186, y + 106, 150, 30, 'Wait instead', () => playerWait(), { size: 15 });
@@ -1099,8 +1150,8 @@ function drawPanel() {
   } else if (unit && unit.side === 'player' && G.phase === 'move') {
     panel(x + 16, y, w - 32, 76, 'rgba(34,48,70,0.95)');
     text(`${unit.name} to move`, x + w / 2, y + 24, 18, '#a8cdf5', 'center', 800);
-    text('Blue tiles: move range. Hover shows the path', x + w / 2, y + 48, 14.5, '#f3ead8', 'center');
-    text('and who you could strike from there.', x + w / 2, y + 66, 14.5, '#f3ead8', 'center');
+    text('Blue: move range · X: enemy danger zone', x + w / 2, y + 48, 14.5, '#f3ead8', 'center');
+    text('Hover shows path + strikes · E: wait here', x + w / 2, y + 66, 14.5, '#f3ead8', 'center');
     y += 88;
   } else if (hoverUnit && hoverUnit !== unit) {
     unitCard(hoverUnit, x + 16, y, w - 32);
@@ -1160,7 +1211,7 @@ function drawTitle() {
   });
   text('Ser Branna · Tomas · Wren · Old Fenwick · Sister Lio · Pell', W / 2, 512, 18, '#a8cdf5', 'center', 700);
   button(500, 540, 280, 56, '▶  Raise the banner', () => { ensureAudio(); startMap(0); }, { size: 22 });
-  text('mouse or arrows + Enter · Tab cycles targets · E wait · Esc undo · M mute', W / 2, 632, 16, 'rgba(243,234,216,0.9)', 'center');
+  text('mouse or arrows + Enter · Tab cycles targets · X danger zone · E wait · Esc undo · M mute', W / 2, 632, 16, 'rgba(243,234,216,0.9)', 'center');
 }
 
 function drawEndScreen() {
